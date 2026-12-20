@@ -17,7 +17,7 @@ A family Christmas adventure combining personalized QR scavenger hunts, a collab
 ## Experience design
 
 ### In-person adventurers
-Five participants will each complete six checkpoints. The first QR is inside each printed card; the other five are physical QR labels hidden in approved locations (25 total). Each participant has a unique color, icon, theme and private printed checklist. One younger adventurer receives easier picture-based clues and takes turns recruiting adult helpers. Four participants receive a physical marble-maze or combination-lock prize puzzle as appropriate; exact assignments are in the private host notes.
+Five participants will each complete six checkpoints. The first QR is inside each printed card; the other five are physical QR labels hidden in approved locations (25 total). Each participant has a unique color, icon, theme and private printed checklist. One younger adventurer receives easier picture-based clues and takes turns recruiting adult helpers. Each participant receives a physical marble-maze or combination-lock prize puzzle as appropriate; exact assignments are in the private host notes.
 
 ### Standalone adventure
 One participant will not attend Christmas Day. Their one printed QR opens a self-contained mobile adventure with on-screen progression, followed by a subtle hint pointing back to the printed card to solve the physical puzzle. This participant is not a dependency for the in-person finale.
