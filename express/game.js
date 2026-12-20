@@ -3,7 +3,8 @@ const ROUTES=[{"icon": "🦌", "title": "Reindeer rescue", "riddle": "I have ant
 const q=new URLSearchParams(location.search), n=TOKENS.indexOf(q.get('p')), game=document.querySelector('#game'), sound=document.querySelector('#sound');
 const tracks=[['Jingle Bells','jingle-bells'],['Deck the Halls','deck-the-halls'],['We Wish You a Merry Christmas','we-wish-you']];
 const track=tracks[Math.max(0,n)%tracks.length];
-const player=document.querySelector('#christmasMusic'),status=document.querySelector('#musicStatus');
+const player=document.querySelector('#christmasMusic'),status=document.querySelector('#musicStatus'),voice=document.querySelector('#clueVoice');
+if(n>=0){voice.src='assets/narration/'+String(n).padStart(2,'0')+'.mp3';voice.preload='auto'}
 player.src='assets/'+track[1]+'.mp3';
 player.loop=true;player.preload='auto';player.volume=.85;
 let wanted=false, reading=false, request=0;
@@ -12,15 +13,22 @@ function remember(v){wanted=v;try{localStorage.setItem('express-music-v2',v?'on'
 function syncMusic(message){const playing=!player.paused&&!player.ended;sound.textContent=playing?'❚❚ Music playing':'♫ Play music';sound.setAttribute('aria-pressed',String(playing));status.textContent=message||(playing?'Now playing: '+track[0]:'Tap Play music to hear '+track[0]);}
 function startMusic(){const id=++request;try{const result=player.play();if(result&&result.catch)result.catch(()=>{if(id===request)syncMusic('Tap Play music again to start the song.');});}catch{syncMusic('Tap Play music again to start the song.');}}
 player.addEventListener('playing',()=>syncMusic());player.addEventListener('pause',()=>syncMusic());player.addEventListener('error',()=>syncMusic('Music could not load. Try refreshing.'));
-sound.onclick=()=>{if(!player.paused){remember(false);request++;player.pause();syncMusic()}else{remember(true);startMusic()}};
+sound.onclick=()=>{if(reading)finishReading(false);if(!player.paused){remember(false);request++;player.pause();syncMusic()}else{remember(true);startMusic()}};
 syncMusic();
 if(wanted)startMusic();
 // A scan may open a fresh browser tab. A new tap lets mobile browsers unlock playback again.
 document.addEventListener('click',e=>{if(wanted&&player.paused&&!reading&&e.target.closest('#hint'))startMusic()});
-window.addEventListener('pagehide',()=>{request++;player.pause()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){player.pause()}else if(wanted&&!reading)startMusic()});
-function fanfare(){remember(true);player.currentTime=0;startMusic()}
-function speak(t){if(!('speechSynthesis'in window)){alert('Ask a grown-up to read this clue!');return}speechSynthesis.cancel();reading=true;player.pause();const u=new SpeechSynthesisUtterance(t);u.rate=.85;u.pitch=1.1;u.lang='en-US';u.onend=u.onerror=()=>{reading=false;if(wanted)startMusic()};speechSynthesis.speak(u)}
+window.addEventListener('pagehide',()=>{request++;player.pause();voice.pause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){player.pause();if(reading)finishReading(false)}else if(wanted&&!reading)startMusic()});
+function fanfare(){if(reading)finishReading(false);remember(true);player.currentTime=0;startMusic()}
+function readLabel(){return n===12?'🔊 Santa’s message':'🔊 Read my clue'}
+function readButton(label,active=false){const b=document.querySelector('#read');if(b){b.textContent=label;b.setAttribute('aria-pressed',String(active))}}
+let voiceRequest=0;
+function finishReading(resume=true){voiceRequest++;reading=false;voice.pause();readButton(readLabel());if(resume&&wanted&&!document.hidden)startMusic()}
+voice.addEventListener('playing',()=>{if(reading)readButton('⏹ Stop reading',true)});
+voice.addEventListener('ended',()=>finishReading());
+voice.addEventListener('error',()=>{if(reading){finishReading();readButton('🔊 Retry reading')}});
+function speak(){if(reading){finishReading();return}reading=true;request++;player.pause();readButton('🔊 Starting clue...',true);const id=++voiceRequest;try{voice.currentTime=0;const result=voice.play();if(result&&result.catch)result.catch(()=>{if(id===voiceRequest){finishReading();readButton('🔊 Retry reading')}})}catch{finishReading();readButton('🔊 Retry reading')}}
 const progress=Math.max(n,0);
 function ticket(){return '<div class="ticket"><div class="progress-line"><span>⭐ MAGIC STARS</span><span>'+progress+' / 12</span></div><div class="stars" aria-hidden="true">'+Array.from({length:12},(_,i)=>'<span class="star '+(i<progress?'got':'')+'">'+(i<progress?'★':'☆')+'</span>').join('')+'</div><div class="bar"><div style="width:'+progress/12*100+'%"></div></div></div>'}
 function confetti(){const el=document.getElementById('confetti');el.replaceChildren();if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;for(let i=0;i<65;i++){let s=document.createElement('span');s.className='paper';s.style.left=Math.random()*100+'%';s.style.background=['#ffdc78','#f76762','#40c9a0','#ffffff'][i%4];s.style.animationDelay=Math.random()*1.2+'s';el.append(s)}setTimeout(()=>el.replaceChildren(),5000)}
