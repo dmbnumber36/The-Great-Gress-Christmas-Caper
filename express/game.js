@@ -4,7 +4,7 @@ const q=new URLSearchParams(location.search), n=TOKENS.indexOf(q.get('p')), game
 const tracks=[['Jingle Bells','jingle-bells'],['Deck the Halls','deck-the-halls'],['We Wish You a Merry Christmas','we-wish-you']];
 const track=tracks[Math.max(0,n)%tracks.length];
 const player=document.querySelector('#christmasMusic'),status=document.querySelector('#musicStatus'),voice=document.querySelector('#clueVoice');
-if(n>=0){voice.src='assets/narration/'+String(n).padStart(2,'0')+'.mp3';voice.preload='auto'}
+if(n>=0){voice.src='assets/narration/'+String(n).padStart(2,'0')+'.mp3?v=natural4';voice.preload='auto'}
 player.src='assets/'+track[1]+'.mp3';
 player.loop=true;player.preload='auto';player.volume=.85;
 let wanted=false, reading=false, request=0;
