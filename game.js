@@ -55,25 +55,27 @@ const trackList=[
  {name:'O Christmas Tree',tempo:108,notes:'G3:1 C4:1 C4:.5 C4:.5 D4:1 E4:1 E4:.5 E4:.5 E4:1 D4:1 E4:1 F4:1 B3:1 D4:1 C4:3 G3:1 C4:1 C4:.5 C4:.5 D4:1 E4:1 E4:.5 E4:.5 E4:1 D4:1 E4:1 F4:1 B3:1 D4:1 C4:3'}
 ];
 const trackOffsets={'red-belt':0,'blue-wave':1,'orange-baseball':2,'purple-star':3,'teal-block':4,'green-compass':5,'case-08':2};
-let trackIndex=0,musicContext=null,musicTimer=null,musicGain=null,musicNodes=[],playing=false,reading=false;
-const noteFreq=n=>{const m=n.match(/^([A-G])([#b]?)(\d)$/);if(!m)return 0;const pitch={C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0);return 440*Math.pow(2,((+m[3]+1)*12+pitch-69)/12)};
-function setTrack(d,step=1){const n=((trackOffsets[d.id]??(parseInt(String(d.id||'').slice(-2),10)||0))+Math.max(0,step-1))%trackList.length;if(n===trackIndex)return;const was=playing;stopMusic();trackIndex=n;if(was&&sound&&!reading)startMusic(false)}
-function stopMusic(){clearTimeout(musicTimer);musicTimer=null;for(const o of musicNodes){try{o.stop()}catch{}}musicNodes=[];if(musicGain){try{musicGain.disconnect()}catch{}musicGain=null}playing=false;syncAudio()}
-function scheduleMusic(){if(!playing||!musicContext||musicContext.state!=='running')return;const c=musicContext,song=trackList[trackIndex],pulse=60/song.tempo;musicNodes=[];let t=c.currentTime+.06;
- for(const part of song.notes.split(' ')){const [note,len]=part.split(':'),duration=+len*pulse,frequency=noteFreq(note);if(!frequency){t+=duration;continue}
-  const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=frequency;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.11,t+.025);g.gain.exponentialRampToValueAtTime(.001,t+Math.max(.04,duration*.82));o.connect(g);g.connect(musicGain);o.start(t);o.stop(t+duration*.93);musicNodes.push(o);t+=duration;
-  // Quiet upper bell harmonic makes the melody festive without drowning out conversation.
-  const b=c.createOscillator(),bg=c.createGain();b.type='triangle';b.frequency.value=frequency*2;bg.gain.setValueAtTime(.0001,t-duration);bg.gain.exponentialRampToValueAtTime(.018,t-duration+.01);bg.gain.exponentialRampToValueAtTime(.0001,t-duration+Math.min(.2,duration*.7));b.connect(bg);bg.connect(musicGain);b.start(t-duration);b.stop(t-duration+Math.min(.23,duration*.9));musicNodes.push(b)
- }
- musicTimer=setTimeout(scheduleMusic,Math.max(1000,(t-c.currentTime+.8)*1000))
+let trackIndex=0,playing=false,reading=false,musicRequest=0;
+const musicPlayer=$('caperMusic');
+const trackPaths=['express/assets/jingle-bells.mp3','express/assets/deck-the-halls.mp3','express/assets/we-wish-you.mp3','assets/music/silent-night.mp3','assets/music/joy-to-the-world.mp3','assets/music/o-christmas-tree.mp3'];
+function setTrack(d,step=1){
+ const n=((trackOffsets[d.id]??(parseInt(String(d.id||'').slice(-2),10)||0))+Math.max(0,step-1))%trackList.length;
+ if(n===trackIndex&&musicPlayer?.getAttribute('src'))return;
+ stopMusic();trackIndex=n;
+ if(musicPlayer){musicPlayer.src=trackPaths[n];musicPlayer.preload='auto';musicPlayer.loop=true;musicPlayer.volume=.65}
+ if(sound&&!reading)startMusic(false)
 }
-async function startMusic(gesture=true){if(reading||playing)return;const C=window.AudioContext||window.webkitAudioContext;if(!C){syncAudio();return}try{if(!musicContext)musicContext=new C();if(gesture)await musicContext.resume();if(musicContext.state!=='running'){syncAudio();return}musicGain=musicContext.createGain();musicGain.gain.value=.35;musicGain.connect(musicContext.destination);playing=true;scheduleMusic();syncAudio()}catch{stopMusic()}}
+function stopMusic(){musicRequest++;musicPlayer?.pause();playing=false;syncAudio()}
+function startMusic(){if(reading||!musicPlayer)return;const id=++musicRequest;try{if(!musicPlayer.getAttribute('src'))musicPlayer.src=trackPaths[trackIndex];const p=musicPlayer.play();p?.catch(()=>{if(id===musicRequest){playing=false;syncAudio()}})}catch{playing=false;syncAudio()}}
 function syncAudio(){const song=trackList[trackIndex].name;audio.textContent=playing?'♫ Music on':'♫ Music off';audio.setAttribute('aria-pressed',String(playing));const b=$('musicStart');if(b){b.textContent=playing?'❚❚ Pause music':'♫ Play music';b.setAttribute('aria-pressed',String(playing))}const l=$('musicTitle');if(l)l.textContent=song}
-function toggleMusic(){if(playing){sound=false;save('sound',false);stopMusic()}else{sound=true;save('sound',true);startMusic()}}
+function toggleMusic(){if(playing){sound=false;save('sound',false);stopMusic()}else{if(activeVoice){activeVoice.player.pause();activeVoice.button.textContent=activeVoice.label;activeVoice=null;reading=false}sound=true;save('sound',true);startMusic()}}
+musicPlayer?.addEventListener('playing',()=>{playing=true;syncAudio()});
+musicPlayer?.addEventListener('pause',()=>{playing=false;syncAudio()});
+musicPlayer?.addEventListener('error',()=>{playing=false;syncAudio();const b=$('musicStart');if(b)b.textContent='♫ Retry music'});
 audio.addEventListener('click',toggleMusic);
 function soundtrack(){return '<div class="soundtrack"><div><span class="sound-caption">Christmas soundtrack</span><span id="musicTitle">'+esc(trackList[trackIndex].name)+'</span></div><button type="button" id="musicStart" class="music-btn" aria-pressed="false">♫ Play music</button></div>'}
 function bindMusic(){const b=$('musicStart');if(b)b.onclick=toggleMusic;syncAudio();if(sound&&!playing&&!reading)startMusic(false)}
-window.addEventListener?.('pagehide',()=>{if(activeVoice){activeVoice.player.pause();activeVoice.button.textContent=activeVoice.label;activeVoice=null;reading=false}stopMusic()});document.addEventListener?.('visibilitychange',()=>{if(document.hidden){if(activeVoice){activeVoice.player.pause();activeVoice.button.textContent=activeVoice.label;activeVoice=null;reading=false}stopMusic();}else if(sound&&musicContext?.state==='running')startMusic(false)});
+window.addEventListener?.('pagehide',()=>{if(activeVoice){activeVoice.player.pause();activeVoice.button.textContent=activeVoice.label;activeVoice=null;reading=false}stopMusic()});document.addEventListener?.('visibilitychange',()=>{if(document.hidden){if(activeVoice){activeVoice.player.pause();activeVoice.button.textContent=activeVoice.label;activeVoice=null;reading=false}stopMusic();}else if(sound&&!reading)startMusic(false)});
 function chime(){if(!sound)return;try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C();[523,659,784].forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+i*.09;o.frequency.value=f;o.type='sine';g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.14,t+.025);g.gain.exponentialRampToValueAtTime(.001,t+.25);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+.27)});setTimeout(()=>c.close(),750)}catch{}}
 // Preload a recording whose encrypted contents are keyed by the visible narration.
 let activeVoice=null;const voiceSessions=new Map();
@@ -81,7 +83,7 @@ function stopVoice(resume=false){
  for(const v of voiceSessions.values()){v.player?.pause();if(v.url)URL.revokeObjectURL(v.url);if(v.button)v.button.textContent=v.label}
  voiceSessions.clear();activeVoice=null;
  const was=reading;reading=false;
- if(resume&&was&&sound&&!document.hidden&&musicContext?.state==='running')startMusic(false)
+ if(resume&&was&&sound&&!document.hidden)startMusic(false)
 }
 function listen(id,message){
  const b=$(id);if(!b)return;
@@ -102,7 +104,7 @@ function listen(id,message){
   v.url=URL.createObjectURL(new Blob([mp3],{type:'audio/mpeg'}));
   const player=v.player=new Audio(v.url);player.preload='auto';player.setAttribute('playsinline','');
   b.disabled=false;b.textContent=v.label;
-  const finish=()=>{if(voiceSessions.get(id)!==v)return;if(activeVoice!==v)return;activeVoice=null;reading=false;b.textContent=v.label;if(sound&&!document.hidden&&musicContext?.state==='running')startMusic(false)};
+  const finish=()=>{if(voiceSessions.get(id)!==v)return;if(activeVoice!==v)return;activeVoice=null;reading=false;b.textContent=v.label;if(sound&&!document.hidden)startMusic(false)};
   player.addEventListener('ended',finish);player.addEventListener('error',()=>{finish();failure()});
   b.onclick=()=>{
    if(activeVoice===v){player.pause();finish();return}
