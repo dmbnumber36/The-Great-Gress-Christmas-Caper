@@ -28,7 +28,7 @@ async function open(){
  if(!token){game.innerHTML='<div class="card"><div class="banner"><span>🚂</span></div><div class="content"><h1>All aboard!</h1><p>Scan the QR code inside your new Christmas card to start.</p></div></div>';return}
  try{
   const path='assets/'+hex(await digest('express2-index:'+token))+'.txt';
-  const response=await fetch(path);if(!response.ok)throw Error('Invalid clue');
+  const response=await fetch(path,{cache:'no-store'});if(!response.ok)throw Error('Invalid clue');
   const b=bytes(await response.text());
   const key=await crypto.subtle.importKey('raw',await digest('express2-key:'+token),{name:'AES-GCM'},false,['decrypt']);
   const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12));
@@ -37,9 +37,9 @@ async function open(){
   if(step===12){
    game.innerHTML=ticket()+'<article class="card final"><div class="banner"><span>🏆</span></div><div class="content"><p class="eyebrow">Mission complete</p><h1>YOU DID IT, OLIVER!</h1><p>You found all twelve missing stars and saved Christmas again!</p><p>Show Dad your completed adventure. You are a superstar!</p><div class="actions"><button id="celebrate">🎉 Celebrate again!</button><button class="secondary" id="read">🔊 Santa’s message</button></div></div></article>';confetti();$('celebrate').onclick=()=>{confetti();remember(true);if(reading)finishReading(false);startMusic()};$('read').onclick=speak;return
   }
-  game.innerHTML=ticket()+'<article class="card"><div class="banner"><span>'+esc(r.icon)+'</span></div><div class="content"><p class="eyebrow">'+(step===0?'Your first mission':'Star '+step+' collected')+'</p><h1>'+esc(r.title)+'</h1><p>'+esc(r.intro)+'</p><div class="riddle">'+esc(r.riddle)+'</div><div class="actions"><button id="read">🔊 Read my clue</button><button class="secondary" id="hint" aria-expanded="false">📸 Show me a picture!</button></div><div class="hint" id="picture" hidden><div style="font-size: 84px; text-align: center" aria-hidden="true">'+esc(r.icon)+'</div><p>'+esc(r.hint)+'</p></div><p class="scan">Find star '+(step+1)+' and scan its QR code.</p><div class="joke">😄 '+esc(r.joke)+'</div></div></article>';
+  game.innerHTML=ticket()+'<article class="card"><div class="banner"><span>'+esc(r.icon)+'</span></div><div class="content"><p class="eyebrow">'+(step===0?'Your first mission':'Star '+step+' collected')+'</p><h1>'+esc(r.title)+'</h1><p>'+esc(r.intro)+'</p><div class="riddle">'+esc(r.riddle)+'</div><div class="actions"><button id="read">🔊 Read my clue</button><button class="secondary" id="hint" aria-expanded="false">📸 Show me a picture!</button></div><div class="hint" id="picture" hidden><img id="photo" alt="Photo hint for your next star"><p>'+esc(r.hint)+'</p></div><p class="scan">Find star '+(step+1)+' and scan its QR code.</p><div class="joke">😄 '+esc(r.joke)+'</div></div></article>';
   $('read').onclick=speak;
-  $('hint').onclick=()=>{const p=$('picture'),b=$('hint');p.hidden=!p.hidden;b.setAttribute('aria-expanded',String(!p.hidden));b.textContent=p.hidden?'📸 Show me a picture!':'🙈 Hide picture';if(!p.hidden){p.scrollIntoView({behavior:'smooth',block:'nearest'})}};
+  $('hint').onclick=()=>{const p=$('picture'),b=$('hint');p.hidden=!p.hidden;b.setAttribute('aria-expanded',String(!p.hidden));b.textContent=p.hidden?'📸 Show me a picture!':'🙈 Hide picture';if(!p.hidden){if(!$('photo').getAttribute('src'))$('photo').src=URL.createObjectURL(new Blob([bytes(r.photo)],{type:'image/jpeg'}));p.scrollIntoView({behavior:'smooth',block:'nearest'})}};
  }catch(e){console.error(e);game.innerHTML='<div class="card"><div class="content"><h1>Oops!</h1><p>This star could not open. Ask Dad to check the QR code or refresh the page.</p></div></div>'}
 }
 open();
